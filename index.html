@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dortmund 400m Walkability Service-Area Analysis — Delakshan Joel</title>
+<meta name="description" content="Network-based service-area analysis: 49.7% of Dortmund footpaths within 400m of transit vs 15.5% within 400m of groceries.">
+<style>
+  :root{
+    --ink:#12181C;
+    --paper:#ECEFF3;
+    --paper-raised:#F8F9FB;
+    --accent:#2A52D6;
+    --accent-ink:#1B3591;
+    --warn:#C1650E;
+    --line:#D2D7DE;
+    --slate:#545E70;
+    --slate-soft:#8890A0;
+    --shadow: 0 1px 0 rgba(18,24,28,0.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --ink:#E7EAEE;
+      --paper:#0E1216;
+      --paper-raised:#151B21;
+      --accent:#6E8FF0;
+      --accent-ink:#9AB2F5;
+      --warn:#E39449;
+      --line:#2A323B;
+      --slate:#A2ABBB;
+      --slate-soft:#707A8A;
+      --shadow: 0 1px 0 rgba(0,0,0,0.4);
+    }
+  }
+  :root[data-theme="dark"]{
+    --ink:#E7EAEE; --paper:#0E1216; --paper-raised:#151B21;
+    --accent:#6E8FF0; --accent-ink:#9AB2F5; --warn:#E39449;
+    --line:#2A323B; --slate:#A2ABBB; --slate-soft:#707A8A;
+    --shadow: 0 1px 0 rgba(0,0,0,0.4);
+  }
+  :root[data-theme="light"]{
+    --ink:#12181C; --paper:#ECEFF3; --paper-raised:#F8F9FB;
+    --accent:#2A52D6; --accent-ink:#1B3591; --warn:#C1650E;
+    --line:#D2D7DE; --slate:#545E70; --slate-soft:#8890A0;
+    --shadow: 0 1px 0 rgba(18,24,28,0.06);
+  }
+
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:
+      radial-gradient(circle at 92% 4%, color-mix(in srgb, var(--accent) 8%, transparent) 0, transparent 42%),
+      var(--paper);
+    color:var(--ink);
+    font-family: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size:16px;
+    line-height:1.6;
+    -webkit-font-smoothing:antialiased;
+    overflow-x:hidden;
+  }
+  ::selection{ background:var(--accent); color:var(--paper-raised); }
+
+  h1,h2,h3,h4{
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    font-weight:700;
+    text-wrap:balance;
+    margin:0;
+    letter-spacing:-0.01em;
+    color:var(--ink);
+  }
+  .mono{
+    font-family: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  a{ color:var(--accent-ink); }
+  code{ font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size:0.92em; background:var(--paper-raised); border:1px solid var(--line); padding:0.1em 0.4em; border-radius:3px; }
+
+  .rail{
+    position:fixed; left:0; top:0; bottom:0; width:56px;
+    border-right:1px solid var(--line);
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between;
+    padding:28px 0; z-index:20;
+    background:color-mix(in srgb, var(--paper) 88%, transparent);
+    backdrop-filter: blur(2px);
+  }
+  .rail-mark{
+    writing-mode:vertical-rl;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:11px; letter-spacing:0.18em; color:var(--slate); text-transform:uppercase;
+  }
+  .rail-dot{ width:7px; height:7px; border-radius:50%; background:var(--accent); }
+  @media (max-width: 780px){ .rail{ display:none; } }
+
+  .wrap{ max-width:920px; margin:0 auto; padding:0 32px 120px 32px; }
+  @media (min-width: 781px){ .wrap{ padding-left:100px; padding-right:56px; } }
+
+  .hero{ padding:88px 0 56px 0; border-bottom:1px solid var(--line); }
+  .hero-eyebrow{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:12px; letter-spacing:0.05em; color:var(--accent-ink);
+    display:flex; align-items:center; gap:8px; margin-bottom:22px;
+  }
+  .hero-eyebrow::before{ content:"//"; color:var(--slate-soft); }
+  .hero h1{ font-size:clamp(2rem, 4.6vw, 3.1rem); line-height:1.08; }
+  .hero .role{ font-size:1.1rem; color:var(--slate); margin-top:16px; max-width:60ch; font-family:-apple-system,"Segoe UI",sans-serif; }
+  .hero .stack-row{ display:flex; flex-wrap:wrap; gap:8px; margin-top:24px; }
+  .hero .stackchip{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:12px; border:1px solid var(--line); background:var(--paper-raised);
+    padding:5px 10px; color:var(--slate);
+  }
+  .hero .links{ margin-top:26px; display:flex; gap:16px; flex-wrap:wrap; }
+  .hero .links a{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:13px; text-decoration:none; color:var(--accent-ink);
+    border-bottom:1px solid currentColor; padding-bottom:2px;
+  }
+
+  .section-head{ padding:60px 0 8px 0; }
+  .section-head .eyebrow{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:12px; color:var(--slate-soft); margin-bottom:8px;
+  }
+  .section-head .eyebrow::before{ content:"// "; }
+  .section-head h2{ font-size:1.7rem; }
+  .section-lede{ color:var(--slate); max-width:68ch; margin:14px 0 36px 0; font-size:0.98rem; }
+
+  .project{ padding:36px 0 56px 0; border-bottom:1px solid var(--line); }
+  .project:last-child{ border-bottom:none; }
+  .project-tag{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:11.5px; letter-spacing:0.06em; text-transform:uppercase;
+    color:var(--warn); margin-bottom:10px;
+  }
+  .project h3{ font-size:1.4rem; margin-bottom:6px; }
+  .project .sub{ color:var(--slate); font-style:italic; margin-bottom:20px; font-size:0.95rem; font-family:-apple-system,"Segoe UI",sans-serif; }
+  .project p{ font-size:0.97rem; margin:0 0 16px 0; max-width:70ch; }
+  .project ul{ margin:0 0 18px 0; padding-left:1.15em; }
+  .project li{ margin-bottom:7px; font-size:0.95rem; }
+
+  .plate{
+    position:relative; border:1px solid var(--line); background:var(--paper-raised);
+    box-shadow:var(--shadow); margin-bottom:22px; overflow:hidden;
+  }
+  .plate img{ width:100%; display:block; }
+  .plate figcaption{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:11px; color:var(--slate); padding:9px 14px; border-top:1px solid var(--line);
+  }
+
+  .stat-row{ display:flex; flex-wrap:wrap; gap:10px; margin:18px 0 22px 0; }
+  .chip{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:12.5px; border:1px solid var(--line); background:var(--paper-raised);
+    padding:7px 11px; display:flex; align-items:baseline; gap:7px; white-space:nowrap;
+  }
+  .chip .k{ color:var(--slate); }
+  .chip .v{ color:var(--accent-ink); font-weight:600; }
+  .chip.warn .v{ color:var(--warn); }
+
+  .maplink{
+    display:inline-flex; align-items:center; gap:8px;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:13px; text-decoration:none; color:var(--accent-ink);
+    border:1px solid var(--accent-ink); padding:9px 14px; margin:6px 8px 20px 0;
+    background:color-mix(in srgb, var(--accent) 6%, transparent);
+  }
+  .maplink:hover{ background:color-mix(in srgb, var(--accent) 14%, transparent); }
+  .maplink::after{ content:"↗"; }
+
+  .tblwrap{ overflow-x:auto; margin:16px 0 22px 0; }
+  table{ border-collapse:collapse; width:100%; font-size:0.88rem; min-width:380px; }
+  th,td{ text-align:left; padding:8px 14px 8px 0; border-bottom:1px solid var(--line);
+    font-family: ui-monospace, "SF Mono", Consolas, monospace; font-size:0.82rem; }
+  th{ color:var(--slate); font-weight:600; text-transform:uppercase; letter-spacing:0.05em; font-size:0.7rem; }
+  td.hi{ color:var(--warn); font-weight:600; }
+  td.pos{ color:var(--accent-ink); font-weight:600; }
+
+  .skills-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:0; border:1px solid var(--line); margin:20px 0 60px 0; }
+  @media (max-width:600px){ .skills-grid{ grid-template-columns:1fr; } }
+  .skill-cell{ padding:18px 20px; border-bottom:1px solid var(--line); }
+  .skill-cell:nth-child(odd){ border-right:1px solid var(--line); }
+  @media (max-width:600px){ .skill-cell{ border-right:none !important; } }
+  .skill-cell .k{
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--accent-ink);
+    display:block; margin-bottom:7px;
+  }
+  .skill-cell .v{ font-size:0.9rem; color:var(--ink); }
+
+  footer{ padding:36px 0 0 0; color:var(--slate-soft); font-size:0.85rem; font-style:italic; }
+
+  @media (prefers-reduced-motion: no-preference){
+    .plate img{ transition: transform 0.45s ease; }
+    .plate:hover img{ transform: scale(1.012); }
+  }
+</style>
+</head>
+<body>
+<div class="rail" aria-hidden="true">
+  <span class="rail-mark">400M WALKABILITY SERVICE-AREA ANALYSIS — DORTMUND</span>
+  <span class="rail-dot"></span>
+</div>
+
+<div class="wrap">
+
+  <section class="hero">
+    <div class="hero-eyebrow">QGIS Network Service-Area Analysis</div>
+    <h1>Half the City Can Walk to Transit. Sixth Can Walk to Groceries.</h1>
+    <div class="role">Network-based (not straight-line) 400m walkability analysis for Dortmund: for every one of 3,334 public transit stops and 365 grocery stores, the reachable footpath network within a 400m walk was computed in QGIS's Network Analysis toolbox, then merged into a single citywide coverage picture per amenity type.</div>
+    <div class="stack-row">
+      <span class="stackchip">QGIS (Network Analysis toolbox)</span>
+      <span class="stackchip">Python (GeoPandas)</span>
+      <span class="stackchip">OSM + GTFS (NRW)</span>
+      <span class="stackchip">Leaflet</span>
+    </div>
+  </section>
+
+  <section id="setup">
+    <div class="section-head"><div class="eyebrow">Setup</div><h2>Network Distance, Not As-the-Crow-Flies</h2></div>
+    <p class="section-lede">A straight-line 400m buffer around a bus stop routinely includes a "reachable" area on the other side of a rail line or a motorway. QGIS's Service Area (from Layer) algorithm instead walks the actual footpath network outward from each origin point — 3,334 transit stops, 365 grocery stores — up to 400 metres of real walking distance, against Dortmund's OSM footpath network (53,830 segments, 2,832 km total).</p>
+    <div class="stat-row">
+      <span class="chip"><span class="k">Transit stops analysed</span><span class="v">3,334</span></span>
+      <span class="chip"><span class="k">Grocery stores analysed</span><span class="v">365</span></span>
+      <span class="chip"><span class="k">Footpath network</span><span class="v">2,832 km</span></span>
+      <span class="chip"><span class="k">Walking threshold</span><span class="v">400 m</span></span>
+    </div>
+    <a class="maplink" href="webmap/walkability_monitor.html">Open interactive walkability monitor</a>
+  </section>
+
+  <section id="findings">
+    <div class="section-head"><div class="eyebrow">01 — Citywide Coverage Gap</div><h2>49.7% Transit Coverage vs. 15.5% Grocery Coverage</h2></div>
+    <p class="section-lede">Merging all 3,334 individual transit service areas into one coverage layer (removing double-counted overlap between nearby stops) shows just under half of Dortmund's footpath network within a 400m walk of some form of public transit. The same operation for grocery stores — a much sparser amenity — covers less than a sixth of the network.</p>
+    <div class="stat-row">
+      <span class="chip"><span class="k">Within 400m of transit</span><span class="v">1,408 km (49.7%)</span></span>
+      <span class="chip warn"><span class="k">Within 400m of grocery</span><span class="v">440 km (15.5%)</span></span>
+    </div>
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th>District</th><th>Footpath (km)</th><th>Transit coverage</th><th>Grocery coverage</th></tr></thead>
+        <tbody>
+          <tr><td>Innenstadt-West</td><td>242.4</td><td class="pos">64.9%</td><td class="pos">42.7%</td></tr>
+          <tr><td>Innenstadt-Ost</td><td>186.0</td><td class="pos">59.4%</td><td>23.5%</td></tr>
+          <tr><td>Scharnhorst</td><td>260.7</td><td>55.4%</td><td class="hi">8.2%</td></tr>
+          <tr><td>Hombruch</td><td>333.8</td><td class="hi">39.9%</td><td class="hi">8.1%</td></tr>
+          <tr><td>Eving</td><td>181.8</td><td>43.9%</td><td class="hi">8.4%</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Innenstadt-West (the city centre) leads on both counts, unsurprisingly. But the gap between transit and grocery coverage holds in every district — even Scharnhorst, which has above-average transit coverage (55.4%), has one of the lowest grocery coverages (8.2%). Transit accessibility and food accessibility are not the same map.</p>
+  </section>
+
+  <section id="skills">
+    <div class="section-head"><div class="eyebrow">02</div><h2>Methods &amp; Tools</h2></div>
+    <div class="skills-grid">
+      <div class="skill-cell"><span class="k">Network Analysis</span><span class="v">QGIS Service Area (from Layer), 400m walking-distance threshold on the OSM footpath network</span></div>
+      <div class="skill-cell"><span class="k">Data Sources</span><span class="v">OSM footpath/road extract, GTFS transit stops (NRW, April 2025), OSM grocery POI</span></div>
+      <div class="skill-cell"><span class="k">Geometry Processing</span><span class="v">GeoPandas union of 3,334 / 365 per-point service areas into one coverage layer (no double-counted overlap)</span></div>
+      <div class="skill-cell"><span class="k">District Aggregation</span><span class="v">Per-district network-length intersection: % of each district's own footpath network covered, independent of district size</span></div>
+      <div class="skill-cell"><span class="k">Output</span><span class="v">Interactive Leaflet monitor, toggle between transit/grocery coverage layers</span></div>
+    </div>
+  </section>
+
+  <footer>
+    Built from a QGIS network-analysis workshop exercise on Dortmund transit and retail accessibility. Uses the same 12 Stadtbezirke / 5 city-sector regime scheme as the author's other Dortmund spatial-statistics case studies.
+  </footer>
+
+</div>
+</body>
+</html>
